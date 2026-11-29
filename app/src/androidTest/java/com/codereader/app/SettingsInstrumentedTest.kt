@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,8 @@ import com.codereader.app.ui.ReaderDimens
 import com.codereader.app.ui.EditorIndentStyle
 import com.codereader.app.ui.ReaderSettings
 import com.codereader.app.ui.ReaderViewModel
+import com.codereader.app.model.AppColorPalette
+import com.codereader.app.model.ReaderTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -35,7 +38,7 @@ class SettingsInstrumentedTest {
 
     @Test
     fun editorInputPreferencesUseDedicatedPageAndPersist() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-category-editor").performClick()
         composeRule.onNodeWithTag("settings-page-editor").assertIsDisplayed()
 
@@ -65,7 +68,7 @@ class SettingsInstrumentedTest {
 
     @Test
     fun displayPreferencesCanPersistAfterActivityRecreation() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-page-root").assertIsDisplayed()
 
         composeRule.onNodeWithTag("settings-category-reading").performClick()
@@ -73,15 +76,22 @@ class SettingsInstrumentedTest {
 
         composeRule.onNodeWithContentDescription("返回").performClick()
         composeRule.onNodeWithTag("settings-category-appearance").performClick()
-        selectDropdown("palette-selector", "palette-ocean")
+        selectDropdown("palette-selector", "palette-amber")
         selectDropdown("theme-selector", "theme-darcula")
+
+        // 重新创建偏好读取者才能发现持久化失败，保留的 Activity ViewModel 不能代替磁盘恢复。 @author long
+        composeRule.activityRule.scenario.onActivity { activity ->
+            val restored = ReaderViewModel(activity.application).state.value
+            assertEquals(AppColorPalette.AMBER, restored.settings.appPalette)
+            assertEquals(ReaderTheme.DARCULA, restored.theme)
+        }
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         // 配置变更会保留 ViewModel，重建后仍留在当前二级页，避免用户调整到一半丢失上下文。
         composeRule.onNodeWithTag("settings-page-appearance").assertIsDisplayed()
 
-        assertDropdownValue("palette-selector", "海洋蓝")
+        assertDropdownValue("palette-selector", "琥珀金")
         assertDropdownValue("theme-selector", "Darcula 暗色")
 
         // 结束时恢复默认显示偏好，避免持久化状态改变其他 UI 验收的视觉基线。
@@ -92,13 +102,13 @@ class SettingsInstrumentedTest {
 
         composeRule.onNodeWithContentDescription("返回").performClick()
         composeRule.onNodeWithTag("settings-category-appearance").performClick()
-        selectDropdown("palette-selector", "palette-emerald")
+        selectDropdown("palette-selector", "palette-ocean")
         selectDropdown("theme-selector", "theme-high_contrast_light")
     }
 
     @Test
     fun previewRemainsFixedAndReflectsFontSizeChanges() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-category-reading").performClick()
         val previewBeforeScroll = composeRule.onNodeWithTag("settings-preview").fetchSemanticsNode().boundsInRoot
 
@@ -127,7 +137,7 @@ class SettingsInstrumentedTest {
 
     @Test
     fun wordWrapSettingExposesAndUpdatesSwitchState() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-category-reading").performClick()
         composeRule.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("word-wrap-setting"))
 
@@ -144,7 +154,7 @@ class SettingsInstrumentedTest {
 
     @Test
     fun onlineUpdateCanCheckPublishedGitHubRelease() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-category-update").performClick()
         composeRule.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("update-setting"))
         composeRule.onNodeWithTag("update-status").assertIsDisplayed()
@@ -163,7 +173,7 @@ class SettingsInstrumentedTest {
 
     @Test
     fun settingsCategoriesUseTwoLevelBackNavigation() {
-        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
         composeRule.onNodeWithTag("settings-page-root").assertIsDisplayed()
         composeRule.onNodeWithTag("settings-category-reading").assertIsDisplayed()
         composeRule.onNodeWithTag("settings-category-appearance").assertIsDisplayed()
@@ -186,7 +196,22 @@ class SettingsInstrumentedTest {
             activity.onBackPressedDispatcher.onBackPressed()
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("打开内容").assertIsDisplayed()
+        composeRule.onNodeWithText("开始阅读").assertIsDisplayed()
+    }
+
+    @Test
+    fun dockRoutesBetweenPrimaryPagesAndReturnsFromSettingsDetails() {
+        composeRule.onNodeWithTag("navigation-home").assertIsSelected()
+        composeRule.onNodeWithTag("navigation-recent").performClick()
+        composeRule.onNodeWithTag("recent-projects-page").assertIsDisplayed()
+        composeRule.onNodeWithTag("navigation-recent").assertIsSelected()
+        composeRule.onNodeWithTag("navigation-settings").performClick()
+        composeRule.onNodeWithTag("settings-page-root").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-category-reading").performClick()
+        composeRule.onNodeWithTag("settings-page-reading").assertIsDisplayed()
+        composeRule.onNodeWithTag("navigation-home").performClick()
+        composeRule.onNodeWithText("开始阅读").assertIsDisplayed()
+        composeRule.onNodeWithTag("navigation-home").assertIsSelected()
     }
 
     @Test
@@ -211,12 +236,12 @@ class SettingsInstrumentedTest {
             activity.onBackPressedDispatcher.onBackPressed()
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("打开内容").assertIsDisplayed()
+        composeRule.onNodeWithText("开始阅读").assertIsDisplayed()
         composeRule.onNodeWithTag("recent-projects-menu").performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("recent-projects-empty").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("返回").performClick()
-        composeRule.onNodeWithText("打开内容").assertIsDisplayed()
+        composeRule.onNodeWithText("开始阅读").assertIsDisplayed()
         composeRule.onNodeWithTag("recent-projects-menu").assertIsDisplayed()
     }
 
@@ -232,7 +257,7 @@ class SettingsInstrumentedTest {
         composeRule.onNodeWithText("未保存修改会作为草稿保留", substring = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("exit-cancel-button").performClick()
-        composeRule.onNodeWithText("打开内容").assertIsDisplayed()
+        composeRule.onNodeWithText("开始阅读").assertIsDisplayed()
 
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()
@@ -249,7 +274,7 @@ class SettingsInstrumentedTest {
     private fun assertCompactHeader(tag: String) {
         val actualHeight = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height
         val expectedHeight = composeRule.activity.resources.displayMetrics.density * ReaderDimens.topBarHeight.value
-        assertEquals("顶部标题栏应跟随统一紧凑高度", expectedHeight, actualHeight, 1.5f)
+        assertTrue("顶部标题栏至少保留标准高度，大字号可以自然增高", actualHeight >= expectedHeight - 1.5f)
     }
 
     private fun selectDropdown(selectorTag: String, optionTag: String) {

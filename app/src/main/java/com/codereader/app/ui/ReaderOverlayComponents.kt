@@ -64,7 +64,7 @@ internal fun ReaderDialog(
                     .widthIn(max = 520.dp)
                     .heightIn(max = maxHeight)
                     .then(modifier),
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
@@ -140,7 +140,7 @@ internal fun ReaderBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 4.dp,
@@ -180,12 +180,12 @@ internal fun ReaderSheetHeader(
     }
 }
 
-/** 菜单表面显式使用同一套颜色、边框和 8dp 圆角，避免不同入口出现系统默认浮层。 @author long */
+/** 菜单表面沿用浮层色阶与完整圆角，让工具菜单在阅读背景上保持清晰的层级。 @author long */
 @Composable
 internal fun Modifier.readerMenuSurface(): Modifier = this
-    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
+    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large)
     .border(
         width = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
     )

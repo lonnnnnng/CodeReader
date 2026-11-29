@@ -19,20 +19,22 @@ Android 原生源码与 Markdown 阅读器，支持项目浏览、搜索定位�
 
 ## 下载与安装
 
-当前版本：**[CodeReader v1.0.0](https://github.com/lonnnnnng/CodeReader/releases/tag/v1.0.0)**。
+当前版本：**[CodeReader v1.1.0](https://github.com/lonnnnnng/CodeReader/releases/tag/v1.1.0)**。
 
-- [CodeReader-v1.0.0-arm64-v8a.apk](https://github.com/lonnnnnng/CodeReader/releases/download/v1.0.0/CodeReader-v1.0.0-arm64-v8a.apk)
-- [SHA256SUMS](https://github.com/lonnnnnng/CodeReader/releases/download/v1.0.0/SHA256SUMS)
+- [CodeReader-v1.1.0-arm64-v8a.apk](https://github.com/lonnnnnng/CodeReader/releases/download/v1.1.0/CodeReader-v1.1.0-arm64-v8a.apk)
+- [SHA256SUMS](https://github.com/lonnnnnng/CodeReader/releases/download/v1.1.0/SHA256SUMS)
 
 要求 Android 7.0/API 24 以上与 **arm64-v8a** 处理器。正式应用 ID 为 `com.codereader.app`，应用名称统一为 **CodeReader**。
 
 ## 阅读体验
 
+1.1.0 采用 FlClash 风格的中性分层界面、悬浮导航与全新代码文档图标。已有配色与阅读偏好继续保留。[查看更新日志](CHANGELOG.md)。
+
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/codereader-home.png" width="230" alt="CodeReader 首页"><br>文件与项目入口</td>
-    <td align="center"><img src="docs/screenshots/codereader-code.png" width="230" alt="CodeReader 源码阅读"><br>原生代码阅读</td>
-    <td align="center"><img src="docs/screenshots/codereader-markdown.png" width="230" alt="CodeReader Markdown 预览"><br>离线 Markdown 文档</td>
+    <td align="center"><img src="docs/screenshots/flclash-20261129/home.png" width="230" alt="CodeReader 首页"><br>文件与项目入口</td>
+    <td align="center"><img src="docs/screenshots/flclash-20261129/code-dark.png" width="230" alt="CodeReader 源码阅读"><br>原生代码阅读</td>
+    <td align="center"><img src="docs/screenshots/flclash-20261129/markdown.png" width="230" alt="CodeReader Markdown 预览"><br>离线 Markdown 文档</td>
   </tr>
 </table>
 
@@ -105,7 +107,7 @@ Debug APK：`app/build/outputs/apk/debug/app-debug.apk`，应用 ID 为 `com.cod
   :app:assembleDebugAndroidTest :app:assembleRelease --console=plain
 ```
 
-Debug 与 Release 均只包含 `arm64-v8a`。正式签名与发版步骤见 [发布说明](docs/releasing.md)；当前真机验收结果见 [验证报告](docs/真机验证报告.md)。
+Debug 与 Release 均只包含 `arm64-v8a`。正式签名与发版步骤见 [发布说明](docs/releasing.md)；本次界面回归见 [验证报告](docs/FlClash风格重构验证-20261129.md)。
 
 ## 技术实现
 

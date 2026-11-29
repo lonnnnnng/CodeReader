@@ -180,7 +180,7 @@ data class ReaderSettings(
     val fontSizeSp: Float = 14f,
     val wordWrap: Boolean = false,
     val background: ReaderBackground = ReaderBackground.FOLLOW_THEME,
-    val appPalette: AppColorPalette = AppColorPalette.EMERALD,
+    val appPalette: AppColorPalette = AppColorPalette.OCEAN,
     val tabWidth: Int = 4,
     val indentStyle: EditorIndentStyle = EditorIndentStyle.SPACES,
     val autoIndent: Boolean = true,
@@ -1913,6 +1913,11 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun openSettings() {
         _state.update { it.copy(screen = AppScreen.SETTINGS, settingsPage = SettingsPage.ROOT) }
+    }
+
+    /** 底部主导航始终回到应用起点，避免设置详情或项目页改变首页入口的含义。 @author long */
+    fun openHome() {
+        _state.update { it.copy(screen = AppScreen.HOME) }
     }
 
     fun openRecentProjects() {

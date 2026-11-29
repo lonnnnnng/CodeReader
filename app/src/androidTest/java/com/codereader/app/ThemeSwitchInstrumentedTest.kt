@@ -44,7 +44,7 @@ class ThemeSwitchInstrumentedTest {
             composeRule.onNodeWithContentDescription("切换为亮色主题").performClick()
         }
         composeRule.onNodeWithContentDescription("切换为暗色主题").performClick()
-        composeRule.onNodeWithText("Git").performClick()
+        composeRule.onNodeWithText("从 Git 克隆").performClick()
         composeRule.onNodeWithTag("git-clone-dialog").assertIsDisplayed()
 
         // 抽样弹窗顶部空白表面，防止弹窗漂出主题树后在暗色页面回退成默认亮色。 @author long

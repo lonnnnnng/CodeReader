@@ -8,7 +8,7 @@ class DisplayPreferencesTest {
     @Test
     fun `未知显示偏好回退到稳定默认值`() {
         assertEquals(ReaderBackground.FOLLOW_THEME, ReaderBackground.fromPreference("removed-background"))
-        assertEquals(AppColorPalette.EMERALD, AppColorPalette.fromPreference("removed-palette"))
+        assertEquals(AppColorPalette.OCEAN, AppColorPalette.fromPreference("removed-palette"))
     }
 
     @Test

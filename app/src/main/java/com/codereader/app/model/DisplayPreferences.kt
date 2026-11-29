@@ -35,13 +35,13 @@ enum class AppColorPalette(
     val displayName: String,
     val description: String,
 ) {
-    EMERALD("emerald", "翡翠绿", "沉稳、清晰的默认工具配色"),
-    OCEAN("ocean", "海洋蓝", "更接近常见开发工具的蓝色强调"),
+    EMERALD("emerald", "翡翠绿", "沉稳、清晰的绿色强调"),
+    OCEAN("ocean", "海洋蓝", "冷静、清晰的默认工具配色"),
     AMBER("amber", "琥珀金", "温暖且高辨识度的操作强调"),
     ;
 
     companion object {
         fun fromPreference(value: String?): AppColorPalette =
-            entries.firstOrNull { it.preferenceValue == value } ?: EMERALD
+            entries.firstOrNull { it.preferenceValue == value } ?: OCEAN
     }
 }

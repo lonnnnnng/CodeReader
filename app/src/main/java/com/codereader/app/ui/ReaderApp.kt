@@ -22,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -356,6 +357,23 @@ fun ReaderApp(viewModel: ReaderViewModel) {
             Scaffold(
                 containerColor = colors.background,
                 snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
+                    if (state.screen == AppScreen.HOME || state.screen == AppScreen.RECENT || state.screen == AppScreen.SETTINGS) {
+                        val destination = when (state.screen) {
+                            AppScreen.RECENT -> ReaderNavigationDestination.RECENT
+                            AppScreen.SETTINGS -> ReaderNavigationDestination.SETTINGS
+                            else -> ReaderNavigationDestination.HOME
+                        }
+                        // 导入或索引还在运行时，导航也受同一个忙态约束，防止任务结果覆盖另一个页面。 @author long
+                        ReaderNavigationDock(selected = destination, enabled = state.operation == null) { selected ->
+                            when (selected) {
+                                ReaderNavigationDestination.HOME -> viewModel.openHome()
+                                ReaderNavigationDestination.RECENT -> viewModel.openRecentProjects()
+                                ReaderNavigationDestination.SETTINGS -> viewModel.openSettings()
+                            }
+                        }
+                    }
+                },
             ) { padding ->
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                     AnimatedContent(
@@ -380,7 +398,6 @@ fun ReaderApp(viewModel: ReaderViewModel) {
                             },
                             onOpenBundledProject = viewModel::openBundledProject,
                             onOpenRecentProjects = viewModel::openRecentProjects,
-                            onOpenSettings = viewModel::openSettings,
                             onToggleTheme = viewModel::toggleTheme,
                         )
                             AppScreen.RECENT -> RecentProjectsScreen(
@@ -628,20 +645,14 @@ internal fun HomeScreen(
     onCreateFile: () -> Unit,
     onOpenBundledProject: (String, String) -> Unit,
     onOpenRecentProjects: () -> Unit,
-    onOpenSettings: () -> Unit,
     onToggleTheme: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ProductHeader(
             title = "CodeReader",
-            subtitle = "v${BuildConfig.VERSION_NAME}",
+            subtitle = "源码 · 文档 · 项目",
             actions = {
                 ThemeToggleButton(state.theme.isDark, onToggleTheme)
-                HeaderIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "设置",
-                    onClick = onOpenSettings,
-                )
             },
         )
         LazyColumn(
@@ -656,7 +667,7 @@ internal fun HomeScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(ReaderDimens.itemGap)) {
-                    HomeSectionHeader("打开内容", "选择来源")
+                    HomeSectionHeader("开始阅读", "选择内容来源")
                     HomeSourceGrid(
                         onOpenFile = onOpenFile,
                         onOpenFolder = onOpenFolder,
@@ -723,33 +734,32 @@ private fun HomeCreateFileCard(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("create-file-entry"),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 2.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ReaderIconBadge(Icons.AutoMirrored.Outlined.NoteAdd, ReaderBadgeTone.TERTIARY)
+            ReaderIconBadge(Icons.AutoMirrored.Outlined.NoteAdd, ReaderBadgeTone.SECONDARY)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "新增文件",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Icon(
                 Icons.Outlined.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -984,13 +994,13 @@ private fun ProductHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.background,
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(ReaderDimens.topBarHeight)
+                    .heightIn(min = ReaderDimens.topBarHeight)
                     .padding(horizontal = 4.dp)
                     .testTag("product-header"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1046,7 +1056,6 @@ private fun ProductHeader(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), content = actions)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
         }
     }
 }
@@ -1090,42 +1099,50 @@ private fun HomeSourceGrid(
     onOpenZip: () -> Unit,
     onCloneGit: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             SourceActionTile(
-                title = "文件",
-                summary = "单个源码",
+                title = "打开文件",
+                summary = "选择源码或文档",
                 icon = Icons.Outlined.Description,
                 onClick = onOpenFile,
-                modifier = Modifier.weight(1f),
             )
+            HomeSourceDivider()
             SourceActionTile(
-                title = "项目",
-                summary = "目录授权",
+                title = "打开项目",
+                summary = "浏览一个目录",
                 icon = Icons.Outlined.FolderOpen,
                 onClick = onOpenFolder,
-                modifier = Modifier.weight(1f),
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeSourceDivider()
             SourceActionTile(
-                title = "ZIP",
-                summary = "离线导入",
+                title = "导入 ZIP",
+                summary = "解压后直接阅读",
                 icon = Icons.Outlined.Archive,
                 onClick = onOpenZip,
-                modifier = Modifier.weight(1f),
-                compact = true,
             )
+            HomeSourceDivider()
             SourceActionTile(
-                title = "Git",
-                summary = "HTTPS 克隆",
+                title = "从 Git 克隆",
+                summary = "公开 HTTPS 仓库",
                 icon = Icons.Outlined.CloudDownload,
                 onClick = onCloneGit,
-                modifier = Modifier.weight(1f),
-                compact = true,
             )
         }
     }
+}
+
+@Composable
+private fun HomeSourceDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 60.dp, end = 14.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+    )
 }
 
 @Composable
@@ -1134,26 +1151,23 @@ private fun SourceActionTile(
     summary: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
 ) {
-    val minHeight = if (compact) ReaderDimens.homeSecondarySourceHeight else ReaderDimens.homePrimarySourceHeight
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = minHeight),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().heightIn(min = ReaderDimens.homePrimarySourceHeight),
+        color = ComposeColor.Transparent,
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 10.dp else 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ReaderIconBadge(icon = icon, tone = ReaderBadgeTone.PRIMARY, compact = compact)
+            ReaderIconBadge(icon = icon, tone = ReaderBadgeTone.PRIMARY, compact = true)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1166,6 +1180,11 @@ private fun SourceActionTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -1383,43 +1402,46 @@ private fun SettingsCategoryList(
         ) {
             item { SettingsSectionHeader("设置分类", "选择要调整的内容") }
             item {
-                SettingsCategoryRow(
-                    title = "阅读与显示",
-                    summary = "${state.settings.fontSizeSp.toInt()} sp · ${state.settings.background.displayName} · ${if (state.settings.wordWrap) "自动换行" else "保持长行"}",
-                    icon = Icons.Outlined.Visibility,
-                    testTag = "settings-category-reading",
-                    onClick = { onOpenPage(SettingsPage.READING) },
-                )
-            }
-            item { SettingsNavigationDivider() }
-            item {
-                SettingsCategoryRow(
-                    title = "编辑器",
-                    summary = "Tab ${state.settings.tabWidth} · ${state.settings.indentStyle.displayName}缩进 · ${if (state.settings.autoIndent) "自动缩进" else "手动缩进"}",
-                    icon = Icons.Outlined.EditNote,
-                    testTag = "settings-category-editor",
-                    onClick = { onOpenPage(SettingsPage.EDITOR) },
-                )
-            }
-            item { SettingsNavigationDivider() }
-            item {
-                SettingsCategoryRow(
-                    title = "应用外观",
-                    summary = "${state.settings.appPalette.displayName} · ${if (state.theme.isDark) "Darcula 暗色" else "高对比亮色"}",
-                    icon = Icons.Outlined.DarkMode,
-                    testTag = "settings-category-appearance",
-                    onClick = { onOpenPage(SettingsPage.APPEARANCE) },
-                )
-            }
-            item { SettingsNavigationDivider() }
-            item {
-                SettingsCategoryRow(
-                    title = "关于与更新",
-                    summary = "当前版本 v${BuildConfig.VERSION_NAME} · 在线检查与安装",
-                    icon = Icons.Outlined.CloudDownload,
-                    testTag = "settings-category-update",
-                    onClick = { onOpenPage(SettingsPage.UPDATE) },
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        SettingsCategoryRow(
+                            title = "阅读与显示",
+                            summary = "${state.settings.fontSizeSp.toInt()} sp · ${state.settings.background.displayName} · ${if (state.settings.wordWrap) "自动换行" else "保持长行"}",
+                            icon = Icons.Outlined.Visibility,
+                            testTag = "settings-category-reading",
+                            onClick = { onOpenPage(SettingsPage.READING) },
+                        )
+                        SettingsNavigationDivider()
+                        SettingsCategoryRow(
+                            title = "编辑器",
+                            summary = "Tab ${state.settings.tabWidth} · ${state.settings.indentStyle.displayName}缩进 · ${if (state.settings.autoIndent) "自动缩进" else "手动缩进"}",
+                            icon = Icons.Outlined.EditNote,
+                            testTag = "settings-category-editor",
+                            onClick = { onOpenPage(SettingsPage.EDITOR) },
+                        )
+                        SettingsNavigationDivider()
+                        SettingsCategoryRow(
+                            title = "应用外观",
+                            summary = "${state.settings.appPalette.displayName} · ${if (state.theme.isDark) "Darcula 暗色" else "高对比亮色"}",
+                            icon = Icons.Outlined.DarkMode,
+                            testTag = "settings-category-appearance",
+                            onClick = { onOpenPage(SettingsPage.APPEARANCE) },
+                        )
+                        SettingsNavigationDivider()
+                        SettingsCategoryRow(
+                            title = "关于与更新",
+                            summary = "当前版本 v${BuildConfig.VERSION_NAME} · 在线检查与安装",
+                            icon = Icons.Outlined.CloudDownload,
+                            testTag = "settings-category-update",
+                            onClick = { onOpenPage(SettingsPage.UPDATE) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -1439,7 +1461,7 @@ private fun SettingsCategoryRow(
         icon = icon,
         tone = ReaderBadgeTone.SECONDARY,
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag(testTag),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag(testTag),
         filled = false,
         trailing = {
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1800,7 +1822,7 @@ private fun SettingsPreview(
     modifier: Modifier = Modifier,
 ) {
     val background = ComposeColor(settings.background.colorArgb(darkTheme))
-    val foreground = if (darkTheme) ComposeColor(0xFFE5E7EB) else ComposeColor(0xFF1F2937)
+    val foreground = MaterialTheme.colorScheme.onSurface
     val keyword = MaterialTheme.colorScheme.primary
     val type = MaterialTheme.colorScheme.secondary
     val literal = MaterialTheme.colorScheme.tertiary
@@ -1838,7 +1860,7 @@ private fun SettingsPreview(
         },
         buildAnnotatedString {
             append("  cache[id]?.")
-            withStyle(SpanStyle(color = secondarySyntaxColor(darkTheme))) { append("takeIf") }
+            withStyle(SpanStyle(color = type)) { append("takeIf") }
             append(" { it.active }")
         },
     )
@@ -1894,9 +1916,6 @@ private fun SettingsPreview(
     }
 }
 
-private fun secondarySyntaxColor(darkTheme: Boolean): ComposeColor =
-    if (darkTheme) ComposeColor(0xFFB7D7FF) else ComposeColor(0xFF235FA4)
-
 @Composable
 private fun SettingsSectionHeader(title: String, summary: String) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 7.dp)) {
@@ -1948,6 +1967,7 @@ private fun <T> SettingsDropdownField(
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             shape = MaterialTheme.shapes.medium,
+            colors = readerOverlayTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -2052,6 +2072,12 @@ internal fun BrowserScreen(
         if (query.isNotEmpty()) onSearchWithOptions(query, state.projectSearchOptions)
     }
 
+    // 搜索是当前项目的局部状态，返回先退出搜索，保留目录位置以便继续浏览。 @author long
+    BackHandler(enabled = searchVisible && !showSearchOptions && state.operation == null) {
+        searchVisible = false
+        clearSearch()
+    }
+
     LaunchedEffect(state.projectRevealEntryId, state.visibleProjectEntries.size) {
         val revealId = state.projectRevealEntryId ?: return@LaunchedEffect
         val index = state.visibleProjectEntries.indexOfFirst { it.source.id == revealId }
@@ -2137,7 +2163,8 @@ internal fun BrowserScreen(
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = CircleShape,
+                    colors = readerOverlayTextFieldColors(),
                     modifier = Modifier
                         .focusRequester(searchFocusRequester)
                         .fillMaxWidth()
@@ -2182,7 +2209,7 @@ internal fun BrowserScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().testTag("project-list"),
                 state = projectListState,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 items(state.visibleProjectEntries, key = { it.source.id }) { indexed ->
@@ -2232,7 +2259,7 @@ private fun ProjectTreeRow(
         color = when {
             revealed -> MaterialTheme.colorScheme.secondaryContainer
             expanded -> MaterialTheme.colorScheme.surfaceContainerLow
-            else -> ComposeColor.Transparent
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
         shape = MaterialTheme.shapes.small,
     ) {
@@ -2774,18 +2801,24 @@ private fun ReaderScreen(
     val markdownHeadings = state.markdownHeadings
     var markdownWebView by remember(document.id) { mutableStateOf<WebView?>(null) }
 
+    // 文件内搜索关闭后仍留在当前文档，避免一次返回同时丢失查询上下文和阅读位置。 @author long
+    BackHandler(enabled = searchVisible && state.operation == null) {
+        searchVisible = false
+        onClearFileSearch()
+    }
+
     LaunchedEffect(document.id, markdownSurfaceVisible) {
         // 源码模式没有目录锚点可跳转，返回预览时从紧凑状态开始，避免目录意外挤占正文。 @author long
         if (!markdownSurfaceVisible) outlineExpanded = false
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        Surface(color = MaterialTheme.colorScheme.background) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(ReaderDimens.topBarHeight)
+                        .heightIn(min = ReaderDimens.topBarHeight)
                         .padding(horizontal = 4.dp)
                         .testTag("reader-header"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3281,7 +3314,7 @@ private fun ReaderStatusBadge(text: String, emphasized: Boolean) {
     Surface(
         modifier = Modifier.padding(start = 6.dp),
         color = if (emphasized) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-        shape = RoundedCornerShape(4.dp),
+        shape = CircleShape,
     ) {
         Text(
             text,
@@ -3336,8 +3369,8 @@ internal fun ReaderTabs(state: ReaderUiState, onSwitch: (String) -> Unit, onClos
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
-                            color = if (active) MaterialTheme.colorScheme.surfaceContainerHigh else ComposeColor.Transparent,
-                            shape = MaterialTheme.shapes.small,
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else ComposeColor.Transparent,
+                            shape = MaterialTheme.shapes.large,
                         ) {}
                         if (active) {
                             Box(
@@ -3359,7 +3392,7 @@ internal fun ReaderTabs(state: ReaderUiState, onSwitch: (String) -> Unit, onClos
                         Text(
                             text = tab.document.name,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -3694,7 +3727,11 @@ internal fun ReaderActionBar(
     onSave: () -> Unit,
     onOpenEditorActions: () -> Unit = {},
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3704,59 +3741,66 @@ internal fun ReaderActionBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (hasProject) {
+            // 保存固定在最右侧；其余动作在窄屏可滚动，未保存内容始终有一个立即可达的提交入口。 @author long
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hasProject) {
+                    ReaderActionButton(
+                        icon = Icons.Outlined.FolderOpen,
+                        contentDescription = "快速切换文件",
+                        onClick = onOpenFileSwitcher,
+                    )
+                }
+                if (markdown) {
+                    ReaderActionButton(
+                        icon = if (markdownPreview) Icons.Outlined.Code else Icons.Outlined.Visibility,
+                        contentDescription = if (markdownPreview) "查看源码" else "预览 Markdown",
+                        selected = markdownPreview,
+                        stateDescription = if (markdownPreview) "当前为 Markdown 预览" else "当前为 Markdown 源码",
+                        onClick = onTogglePreview,
+                    )
+                }
+                if (markdownPreview && markdownOutlineAvailable) {
+                    ReaderActionButton(
+                        icon = Icons.AutoMirrored.Outlined.List,
+                        contentDescription = if (markdownOutlineExpanded) "折叠 Markdown 目录" else "展开 Markdown 目录",
+                        selected = markdownOutlineExpanded,
+                        stateDescription = if (markdownOutlineExpanded) "目录已展开" else "目录已折叠",
+                        onClick = onToggleMarkdownOutline,
+                    )
+                }
                 ReaderActionButton(
-                    icon = Icons.Outlined.FolderOpen,
-                    contentDescription = "快速切换文件",
-                    onClick = onOpenFileSwitcher,
+                    icon = if (editable) Icons.Outlined.Lock else Icons.Outlined.Edit,
+                    contentDescription = if (editable) "退出编辑" else "编辑",
+                    selected = editable,
+                    stateDescription = if (editable) "编辑已开启" else "当前为只读模式",
+                    onClick = onToggleEditable,
                 )
-            }
-            if (markdown) {
-                ReaderActionButton(
-                    icon = if (markdownPreview) Icons.Outlined.Code else Icons.Outlined.Visibility,
-                    contentDescription = if (markdownPreview) "查看源码" else "预览 Markdown",
-                    selected = markdownPreview,
-                    stateDescription = if (markdownPreview) "当前为 Markdown 预览" else "当前为 Markdown 源码",
-                    onClick = onTogglePreview,
-                )
-            }
-            if (markdownPreview && markdownOutlineAvailable) {
-                ReaderActionButton(
-                    icon = Icons.AutoMirrored.Outlined.List,
-                    contentDescription = if (markdownOutlineExpanded) "折叠 Markdown 目录" else "展开 Markdown 目录",
-                    selected = markdownOutlineExpanded,
-                    stateDescription = if (markdownOutlineExpanded) "目录已展开" else "目录已折叠",
-                    onClick = onToggleMarkdownOutline,
-                )
-            }
-            ReaderActionButton(
-                icon = if (editable) Icons.Outlined.Lock else Icons.Outlined.Edit,
-                contentDescription = if (editable) "退出编辑" else "编辑",
-                selected = editable,
-                stateDescription = if (editable) "编辑已开启" else "当前为只读模式",
-                onClick = onToggleEditable,
-            )
-            if (!markdownPreview) {
-                ReaderActionButton(
-                    icon = Icons.Outlined.EditNote,
-                    contentDescription = "编辑操作",
-                    stateDescription = if (editable) "可执行全部编辑操作" else "只读状态仅可选中和复制",
-                    onClick = onOpenEditorActions,
-                )
-            }
-            if (editable && !markdownPreview) {
-                ReaderActionButton(
-                    icon = Icons.AutoMirrored.Outlined.Undo,
-                    contentDescription = "撤销",
-                    enabled = canUndo,
-                    onClick = onUndo,
-                )
-                ReaderActionButton(
-                    icon = Icons.AutoMirrored.Outlined.Redo,
-                    contentDescription = "重做",
-                    enabled = canRedo,
-                    onClick = onRedo,
-                )
+                if (!markdownPreview) {
+                    ReaderActionButton(
+                        icon = Icons.Outlined.EditNote,
+                        contentDescription = "编辑操作",
+                        stateDescription = if (editable) "可执行全部编辑操作" else "只读状态仅可选中和复制",
+                        onClick = onOpenEditorActions,
+                    )
+                }
+                if (editable && !markdownPreview) {
+                    ReaderActionButton(
+                        icon = Icons.AutoMirrored.Outlined.Undo,
+                        contentDescription = "撤销",
+                        enabled = canUndo,
+                        onClick = onUndo,
+                    )
+                    ReaderActionButton(
+                        icon = Icons.AutoMirrored.Outlined.Redo,
+                        contentDescription = "重做",
+                        enabled = canRedo,
+                        onClick = onRedo,
+                    )
+                }
             }
             if (dirty) {
                 ReaderActionButton(
@@ -3767,7 +3811,6 @@ internal fun ReaderActionBar(
                     onClick = onSave,
                 )
             }
-            Spacer(Modifier.weight(1f))
         }
     }
 }

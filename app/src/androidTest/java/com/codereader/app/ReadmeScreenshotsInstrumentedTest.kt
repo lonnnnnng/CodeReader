@@ -14,6 +14,7 @@ import com.codereader.app.data.RecentProjectRecord
 import com.codereader.app.model.ReaderTheme
 import com.codereader.app.ui.ReaderViewModel
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,8 @@ class ReadmeScreenshotsInstrumentedTest {
         composeRule.waitForIdle()
         capture("codereader-home.png")
 
-        val root = File(context.filesDir, "projects/readme-showcase").apply { mkdirs() }
+        // 每次使用独立示例路径，避免重写上次验收文件触发真实草稿冲突或恢复旧的源码模式。 @author long
+        val root = File(context.cacheDir, "readme-showcase-${System.currentTimeMillis()}").apply { mkdirs() }
         File(root, "UserRepository.kt").writeText(
             """
             package demo
@@ -144,13 +146,25 @@ class ReadmeScreenshotsInstrumentedTest {
             viewModel.openEntry(viewModel.state.value.projectEntries.first { it.source.name == "README.md" }.source)
         }
         composeRule.waitUntil(10_000) { viewModel.state.value.document?.name == "README.md" && viewModel.state.value.markdownPreview }
-        composeRule.waitUntil(10_000) {
-            var loaded = false
+        val rendered = AtomicBoolean(false)
+        composeRule.waitUntil(15_000) {
             composeRule.runOnIdle {
-                loaded = findWebView(composeRule.activity.findViewById(android.R.id.content))?.progress == 100
+                // WebView 加载完壳页不代表 Markdown 已绘制；正文和异步渲染标记同时就绪才可留存验收截图。 @author long
+                findWebView(composeRule.activity.findViewById(android.R.id.content))?.evaluateJavascript(
+                    "document.documentElement.dataset.markdownReady === 'true' && " +
+                        "document.querySelector('#content h1')?.textContent === 'CodeReader'",
+                ) { rendered.set(it == "true") }
             }
-            loaded
+            rendered.get()
         }
+        val drawn = AtomicBoolean(false)
+        composeRule.runOnIdle {
+            requireNotNull(findWebView(composeRule.activity.findViewById(android.R.id.content)))
+                .postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) { drawn.set(true) }
+                })
+        }
+        composeRule.waitUntil(10_000) { drawn.get() }
         composeRule.waitForIdle()
         capture("codereader-markdown.png")
     }

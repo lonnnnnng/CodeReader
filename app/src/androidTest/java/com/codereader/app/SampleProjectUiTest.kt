@@ -208,6 +208,6 @@ class SampleProjectUiTest {
     private fun assertCompactHeader(tag: String) {
         val actualHeight = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height
         val expectedHeight = composeRule.activity.resources.displayMetrics.density * ReaderDimens.topBarHeight.value
-        assertEquals("阅读页标题栏应跟随统一紧凑高度", expectedHeight, actualHeight, 1.5f)
+        assertTrue("阅读页标题栏至少保留标准高度，大字号可以自然增高", actualHeight >= expectedHeight - 1.5f)
     }
 }

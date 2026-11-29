@@ -2,6 +2,8 @@ package com.codereader.app.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -273,7 +275,6 @@ class DialogLayoutInstrumentedTest {
                     onCreateFile = { createRequested = true },
                     onOpenBundledProject = { _, _ -> },
                     onOpenRecentProjects = {},
-                    onOpenSettings = {},
                     onToggleTheme = {},
                 )
             }
@@ -529,6 +530,37 @@ class DialogLayoutInstrumentedTest {
             assertTrue(!redoRequested)
             assertTrue(editorActionsRequested)
         }
+    }
+
+    @Test
+    fun narrowMarkdownEditorKeepsSaveFullyVisible() {
+        var saved = false
+        composeRule.setContent {
+            MaterialTheme(typography = ReaderTypography, shapes = ReaderShapes) {
+                Column(Modifier.width(320.dp)) {
+                    ReaderActionBar(
+                        hasProject = true,
+                        markdown = true,
+                        markdownPreview = false,
+                        markdownOutlineAvailable = false,
+                        markdownOutlineExpanded = false,
+                        editable = true,
+                        dirty = true,
+                        onOpenFileSwitcher = {},
+                        onTogglePreview = {},
+                        onToggleMarkdownOutline = {},
+                        onToggleEditable = {},
+                        onSave = { saved = true },
+                    )
+                }
+            }
+        }
+        val bar = composeRule.onNodeWithTag("reader-action-bar").fetchSemanticsNode().boundsInRoot
+        val save = composeRule.onNodeWithContentDescription("保存")
+        val bounds = save.fetchSemanticsNode().boundsInRoot
+        assertTrue("保存完整保留在可见工具栏中", bounds.left >= bar.left && bounds.right <= bar.right)
+        save.assertIsDisplayed().assertWidthIsEqualTo(48.dp).performClick()
+        composeRule.runOnIdle { assertTrue(saved) }
     }
 
     @Test

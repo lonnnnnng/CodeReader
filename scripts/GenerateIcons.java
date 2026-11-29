@@ -16,25 +16,29 @@ import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
 /**
- * 从同一套书页与代码括号几何生成 Android 图标和品牌预览，避免方形、圆形和主题图标各自漂移。
+ * 从同一套代码文档几何生成 Android 图标和品牌预览，避免方形、圆形和主题图标各自漂移。
  * 只使用 JDK 标准库，Android 项目已有的 Java 17 即可重建全部图标资源。
  *
  * @author long
  */
 public final class GenerateIcons {
-    private static final String BACKGROUND = "#063C30";
-    private static final String COVER = "M30 33 Q43 30 54 37 Q65 30 78 33 L78 71 Q65 68 54 76 Q43 68 30 71 Z";
-    private static final String LEFT_PAGE = "M30 33 Q43 30 53 37 L53 72 Q43 65 30 68 Z";
-    private static final String RIGHT_PAGE = "M55 37 Q65 30 78 33 L78 68 Q65 65 55 72 Z";
-    private static final String BOOKMARK = "M51 29 Q54 27 57 29 L57 43 L54 40 L51 43 Z";
-    private static final String BRACKETS = "M43 43 L46 46 L39 53 L46 60 L43 63 L33 53 Z M65 43 L62 46 L69 53 L62 60 L65 63 L75 53 Z";
-    private static final String SPINE = "M53 37 L55 37 L55 72 L53 72 Z";
+    private static final String BACKGROUND = "#1D2A4A";
+    // long: 页面轮廓、折角和书签全部落在自适应图标中央安全区，缩成桌面小图时优先读出“文档 + 代码”。
+    private static final String DOCUMENT = "M37 28 L62 28 L74 40 L74 77 Q74 80 71 80 L37 80 Q34 80 34 77 L34 31 Q34 28 37 28 Z";
+    private static final String FOLDED_CORNER = "M62 29 L73 40 L65 40 Q62 40 62 37 Z";
+    private static final String BOOKMARK = "M40 28 L48 28 L48 40 L44 37 L40 40 Z";
+    private static final String CODE_BRACKETS = "M46 44 L49 47 L44 52 L49 57 L46 60 L38 52 Z M62 44 L59 47 L64 52 L59 57 L62 60 L70 52 Z";
+    private static final String CODE_SLASH = "M56 44 L60 45 L52 61 L48 60 Z";
+    private static final String TEXT_LINE_1 = "M41 67 L67 67 L67 70 L41 70 Z";
+    private static final String TEXT_LINE_2 = "M41 73 L59 73 L59 76 L41 76 Z";
     private static final List<Shape> SHAPES = List.of(
-        new Shape(COVER, "#309976"),
-        new Shape(LEFT_PAGE, "#79D8B8"),
-        new Shape(RIGHT_PAGE, "#F7FAF0"),
-        new Shape(BOOKMARK, "#E8C474"),
-        new Shape(BRACKETS, BACKGROUND)
+        new Shape(DOCUMENT, "#F7F8FD"),
+        new Shape(FOLDED_CORNER, "#CCD6ED"),
+        new Shape(BOOKMARK, "#72AEFF"),
+        new Shape(TEXT_LINE_1, "#A9B5D0"),
+        new Shape(TEXT_LINE_2, "#A9B5D0"),
+        new Shape(CODE_BRACKETS, BACKGROUND),
+        new Shape(CODE_SLASH, "#2877E6")
     );
 
     private record Shape(String path, String color) {}
@@ -81,15 +85,14 @@ public final class GenerateIcons {
     }
 
     private static String monochromePaths() {
-        // 括号和书脊使用透明留空，系统统一染色后仍然可以辨认“代码 + 阅读”的主体。 @author long
+        // 代码符号使用透明留空，系统统一染色后仍然可以辨认文档主体。 @author long
         return "    <path android:fillColor=\"#FFFFFF\" android:fillType=\"evenOdd\" android:pathData=\""
-            + COVER + " " + BRACKETS + " " + SPINE + "\" />\n"
-            + "    <path android:fillColor=\"#FFFFFF\" android:pathData=\"" + BOOKMARK + "\" />\n";
+            + DOCUMENT + " " + CODE_BRACKETS + " " + CODE_SLASH + "\" />\n";
     }
 
     private static String vector(int viewport, String paths, boolean legacy) {
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-            + "<!-- long: " + (legacy ? "旧系统直接显示完整图标，主体按自适应图标的可见窗口等比例映射。" : "108dp 图层保留外侧裁切空间，书页、代码括号与书签均位于中央安全区域。") + " -->\n"
+            + "<!-- long: " + (legacy ? "旧系统直接显示完整图标，主体按自适应图标的可见窗口等比例映射。" : "108dp 图层保留外侧裁切空间，代码文档主体位于中央安全区域。") + " -->\n"
             + "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n"
             + "    android:width=\"" + (legacy ? "48" : "108") + "dp\" android:height=\"" + (legacy ? "48" : "108") + "dp\"\n"
             + "    android:viewportWidth=\"" + viewport + "\" android:viewportHeight=\"" + viewport + "\">\n" + paths + "</vector>\n";
@@ -107,14 +110,13 @@ public final class GenerateIcons {
 
     private static String svg(boolean round, boolean monochrome) {
         StringBuilder result = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"18 18 72 72\" role=\"img\" aria-label=\"CodeReader\">\n");
-        result.append("<title>CodeReader — code pages and bookmark</title>\n");
-        String background = monochrome ? "#C6F5E4" : BACKGROUND;
+        result.append("<title>CodeReader — marked code document</title>\n");
+        String background = monochrome ? "#C6D6FA" : BACKGROUND;
         result.append(round ? "<circle cx=\"54\" cy=\"54\" r=\"36\" fill=\"" : "<rect x=\"18\" y=\"18\" width=\"72\" height=\"72\" rx=\"16\" fill=\"")
             .append(background).append("\"/>\n");
         if (monochrome) {
             result.append("<path fill=\"").append(BACKGROUND).append("\" fill-rule=\"evenodd\" d=\"")
-                .append(COVER).append(" ").append(BRACKETS).append(" ").append(SPINE).append("\"/>\n")
-                .append("<path fill=\"").append(BACKGROUND).append("\" d=\"").append(BOOKMARK).append("\"/>\n");
+                .append(DOCUMENT).append(" ").append(CODE_BRACKETS).append(" ").append(CODE_SLASH).append("\"/>\n");
         } else {
             for (Shape shape : SHAPES) result.append("<path fill=\"").append(shape.color()).append("\" d=\"").append(shape.path()).append("\"/>\n");
         }
@@ -127,13 +129,12 @@ public final class GenerateIcons {
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.scale(size / 72.0, size / 72.0);
         graphics.translate(-18, -18);
-        graphics.setColor(Color.decode(monochrome ? "#C6F5E4" : BACKGROUND));
+        graphics.setColor(Color.decode(monochrome ? "#C6D6FA" : BACKGROUND));
         graphics.fill(round ? new Ellipse2D.Double(18, 18, 72, 72) : new RoundRectangle2D.Double(18, 18, 72, 72, 32, 32));
         if (monochrome) {
-            Area silhouette = new Area(path(COVER));
-            silhouette.subtract(new Area(path(BRACKETS)));
-            silhouette.subtract(new Area(path(SPINE)));
-            silhouette.add(new Area(path(BOOKMARK)));
+            Area silhouette = new Area(path(DOCUMENT));
+            silhouette.subtract(new Area(path(CODE_BRACKETS)));
+            silhouette.subtract(new Area(path(CODE_SLASH)));
             graphics.setColor(Color.decode(BACKGROUND));
             graphics.fill(silhouette);
         } else {
@@ -169,7 +170,7 @@ public final class GenerateIcons {
     private static void preview(Path output) throws Exception {
         BufferedImage board = new BufferedImage(1104, 400, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = board.createGraphics();
-        graphics.setColor(Color.decode("#F4F7F8"));
+        graphics.setColor(Color.decode("#F2F1F6"));
         graphics.fillRect(0, 0, board.getWidth(), board.getHeight());
         for (int index = 0; index < 3; index++) {
             graphics.drawImage(render(272, index > 0, index == 2), 48 + index * 352, 40, null);
